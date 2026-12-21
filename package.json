@@ -4,23 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"npm:server:dev\" \"npm:client:dev\"",
-    "server:dev": "node --watch server/index.js",
-    "client:dev": "vite --host 0.0.0.0",
+    "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "start": "node server/index.js",
     "test": "node --test"
   },
   "dependencies": {
-    "express": "^5.1.0",
     "lucide-react": "^0.468.0",
-    "pg": "^8.23.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
-    "concurrently": "^9.1.2",
     "vite": "^6.0.7"
   }
 }

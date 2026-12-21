@@ -1,19 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, Check, Gift, Heart, LockKeyhole, LogOut, MapPin,
-  ShieldCheck, Sparkles, Snowflake, UserRound, X,
+  AlertTriangle, ArrowLeft, ArrowRight, Check, Gift, Heart, Info,
+  LockKeyhole, LogOut, MapPin, Sparkles, Snowflake, UserRound, X,
 } from 'lucide-react';
 import { gifts } from './gifts.js';
+import {
+  createEmptyStore, loadStore, registerParticipant, removeParticipant,
+  saveStore, signInParticipant, signOutParticipant, spinParticipant, STORAGE_KEY,
+} from './storage.js';
 
-async function api(url, options = {}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    credentials: 'same-origin',
-  });
-  const data = response.status === 204 ? null : await response.json();
-  if (!response.ok) throw new Error(data?.error ?? 'Something went wrong. Please try again.');
-  return data;
+function initialAppState() {
+  try {
+    return { store: loadStore(), storageError: '' };
+  } catch (error) {
+    return { store: createEmptyStore(), storageError: error.message };
+  }
 }
 
 function Snowfall() {
@@ -38,7 +39,7 @@ function Header({ page, setPage, participant, onSignOut }) {
         {participant && <span className="signed-in"><span className="status-dot" /> Welcome, {participant.name.split(' ')[0]}</span>}
         {page === 'gifts' && <button className="text-button" onClick={() => setPage('home')}><ArrowLeft size={16} /> Back to your draw</button>}
         {participant && <button className="icon-button" aria-label="Sign out" title="Sign out" onClick={onSignOut}><LogOut size={17} /></button>}
-        {!participant && <button className="admin-link" onClick={() => setPage(page === 'admin' ? 'home' : 'admin')}><LockKeyhole size={14} /> Admin</button>}
+        {!participant && <button className="admin-link" onClick={() => setPage(page === 'admin' ? 'home' : 'admin')}><UserRound size={14} /> Organiser</button>}
       </nav>
     </header>
   );
@@ -48,9 +49,12 @@ function Ornament({ children, className = '' }) {
   return <span className={`ornament ${className}`} aria-hidden="true">{children}</span>;
 }
 
-function Register({ onRegister, busy, error, locked }) {
+function Register({ onRegister, onSignIn, error, locked }) {
+  const [mode, setMode] = useState('register');
   const [fullName, setFullName] = useState('');
   const [address, setAddress] = useState('');
+  const registering = mode === 'register';
+
   return (
     <main className="page-wrap">
       <section className="hero">
@@ -59,7 +63,7 @@ function Register({ onRegister, busy, error, locked }) {
           <h1>The joy of giving,<br /><em>beautifully</em> wrapped.</h1>
           <p className="hero-description">Gather your favourite people, leave the rest to a little holiday magic, and make someone’s Christmas extra special.</p>
           <div className="hero-notes">
-            <span><span className="note-icon"><ShieldCheck size={16} /></span> Your match stays secret</span>
+            <span><span className="note-icon"><Info size={16} /></span> One shared browser</span>
             <span><span className="note-icon"><Heart size={16} /></span> One lovely surprise each</span>
           </div>
           <div className="hero-decoration" aria-hidden="true">
@@ -68,29 +72,36 @@ function Register({ onRegister, busy, error, locked }) {
           </div>
         </div>
         <div className="register-panel">
-          <div className="panel-kicker"><span className="mini-star">✦</span> YOUR INVITATION</div>
-          <h2>Join the little<br />Christmas tradition.</h2>
-          <p className="panel-description">Add your details to join the draw. We’ll keep your match just between us.</p>
-          {locked ? (
-            <div className="notice-card"><LockKeyhole size={18} /><span>Registrations are closed — the draw has already begun.</span></div>
+          <div className="panel-kicker"><span className="mini-star">✦</span> {registering ? 'YOUR INVITATION' : 'WELCOME BACK'}</div>
+          <h2>{registering ? <>Join the little<br />Christmas tradition.</> : <>Find your place<br />in the circle.</>}</h2>
+          <p className="panel-description">{registering ? 'Add your details to join the guest list on this browser.' : 'Enter the same name and address you used to register on this browser.'}</p>
+          {locked && registering ? (
+            <div className="notice-card"><LockKeyhole size={18} /><span>The draw has started. New registrations are closed.</span></div>
           ) : (
-            <form onSubmit={(event) => { event.preventDefault(); onRegister({ fullName, address }); }}>
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              if (registering) onRegister({ fullName, address });
+              else onSignIn({ fullName, address });
+            }}>
               <label htmlFor="fullName">Your full name</label>
               <div className="input-wrap"><UserRound size={17} /><input id="fullName" autoComplete="name" required minLength={2} maxLength={100} placeholder="e.g. Jamie Parker" value={fullName} onChange={(event) => setFullName(event.target.value)} /></div>
               <label htmlFor="address">Complete address</label>
               <div className="input-wrap address-input"><MapPin size={17} /><textarea id="address" autoComplete="street-address" required minLength={8} maxLength={300} rows={3} placeholder="House / street, city, state & PIN code" value={address} onChange={(event) => setAddress(event.target.value)} /></div>
               {error && <p className="form-error" role="alert">{error}</p>}
-              <button className="button button-green register-button" disabled={busy} type="submit">{busy ? 'Saving your place…' : 'Count me in'} <ArrowRight size={17} /></button>
-              <p className="form-footnote"><LockKeyhole size={12} /> Your details are only visible to the organiser.</p>
+              <button className="button button-green register-button" type="submit">{registering ? 'Count me in' : 'Continue'} <ArrowRight size={17} /></button>
+              <p className="form-footnote"><AlertTriangle size={12} /> Saved only in this browser—not a private account.</p>
             </form>
           )}
+          <button className="mode-switch" onClick={() => { setError(''); setMode(registering ? 'login' : 'register'); }}>
+            {registering ? 'Already registered on this browser? Sign in' : 'New to the guest list? Register'}
+          </button>
           <div className="panel-footer"><span>THE MORE, THE MERRIER</span><span className="footer-stars">✦ &nbsp; ✦ &nbsp; ✦</span></div>
         </div>
       </section>
       <section className="steps-section" aria-label="How it works">
         <div className="section-title"><span>MADE FOR MAKING MEMORIES</span><h2>Three little steps to Christmas joy</h2></div>
         <div className="steps-grid">
-          {[['01', 'Join the circle', 'Add your name and address to the guest list.', UserRound], ['02', 'Spin for a surprise', 'Your one-time spin reveals your special someone.', Sparkles], ['03', 'Make their day', 'Find a thoughtful little gift they’ll love.', Gift]].map(([number, title, copy, Icon]) => (
+          {[['01', 'Join the circle', 'Add your name and address on this device.', UserRound], ['02', 'Spin for a surprise', 'Your one-time spin reveals your special someone.', Sparkles], ['03', 'Make their day', 'Find a thoughtful little gift they’ll love.', Gift]].map(([number, title, copy, Icon]) => (
             <article className="step-card" key={number}><span className="step-number">{number}</span><span className="step-icon"><Icon size={20} /></span><h3>{title}</h3><p>{copy}</p></article>
           ))}
         </div>
@@ -142,7 +153,7 @@ function Wheel({ roster, rotation, spinning }) {
   );
 }
 
-function Participant({ data, onSpin, busy, error, rotation, spinning, onSeeGifts }) {
+function Participant({ data, onSpin, error, rotation, spinning, onSeeGifts }) {
   const canSpin = data.roster.length >= 2 && !data.participant.hasSpun;
   return (
     <main className="page-wrap draw-page">
@@ -154,7 +165,7 @@ function Participant({ data, onSpin, busy, error, rotation, spinning, onSeeGifts
       <div className="draw-layout">
         <section className="wheel-card">
           <div className="wheel-topline"><span><span className="green-dot" /> THE GUEST LIST</span><span>{data.roster.length} {data.roster.length === 1 ? 'guest' : 'guests'}</span></div>
-          {data.roster.length >= 2 ? <Wheel roster={data.roster} rotation={rotation} spinning={spinning} /> : <div className="waiting-wheel"><Snowflake size={40} /><strong>Waiting for more friends</strong><span>Invite one more person to get the draw started.</span></div>}
+          {data.roster.length >= 2 ? <Wheel roster={data.roster} rotation={rotation} spinning={spinning} /> : <div className="waiting-wheel"><Snowflake size={40} /><strong>Waiting for more friends</strong><span>Invite one more person to join using this same browser.</span></div>}
           <div className="wheel-caption"><span className="tiny-snowflake">❄</span> Everyone gets a different someone <span className="tiny-snowflake">❄</span></div>
         </section>
         <section className="draw-side">
@@ -167,8 +178,8 @@ function Participant({ data, onSpin, busy, error, rotation, spinning, onSeeGifts
               {data.roster.length < 2 && <div className="notice-card small"><UserRound size={16} /> The draw opens once another guest joins.</div>}
               {data.locked && <div className="notice-card small"><LockKeyhole size={16} /> The draw has started — your match is ready when you spin.</div>}
               {error && <p className="form-error" role="alert">{error}</p>}
-              <button className="button button-red spin-button" onClick={onSpin} disabled={!canSpin || busy}>{busy ? <><span className="button-spinner" /> Your magic is on its way…</> : <>Spin the wheel <Sparkles size={16} /></>}</button>
-              <div className="private-note"><LockKeyhole size={13} /> Your result is private. No peeking!</div>
+              <button className="button button-red spin-button" onClick={onSpin} disabled={!canSpin}>{spinning ? <><span className="button-spinner" /> Your magic is on its way…</> : <>Spin the wheel <Sparkles size={16} /></>}</button>
+              <div className="local-note"><AlertTriangle size={13} /> Matches are stored in this browser and are not confidential.</div>
             </div>
           ) : (
             <div className="result-card">
@@ -178,13 +189,13 @@ function Participant({ data, onSpin, busy, error, rotation, spinning, onSeeGifts
               <h2>{data.recipient}<span>!</span></h2>
               <p>A little holiday magic says you’re making <strong>{data.recipient}</strong>’s Christmas brighter this year.</p>
               <button className="button button-green" onClick={onSeeGifts}>Find a lovely gift <Gift size={17} /></button>
-              <div className="private-note"><LockKeyhole size={13} /> Keep it a secret until Christmas!</div>
+              <div className="local-note"><AlertTriangle size={13} /> Keep this browser private if you want to keep your match secret.</div>
             </div>
           )}
           <div className="draw-footnote"><span>❄</span> MADE WITH A LITTLE HOLIDAY MAGIC</div>
         </section>
       </div>
-      <div className="draw-privacy"><ShieldCheck size={15} /> Matches are private — you’ll only ever see your own.</div>
+      <div className="draw-privacy"><Info size={15} /> This guest list is saved only in the current browser.</div>
     </main>
   );
 }
@@ -210,96 +221,32 @@ function GiftShop({ onBack }) {
           </article>
         ))}
       </div>
-      <p className="price-disclaimer"><ShieldCheck size={15} /> Prices and availability can change at the retailer. Each link opens a matching gift search filtered to the ₹500–₹600 range.</p>
+      <p className="price-disclaimer"><Info size={15} /> Prices and availability can change at the retailer. Each link opens a matching gift search filtered to the ₹500–₹600 range.</p>
       <button className="back-link" onClick={onBack}><ArrowLeft size={15} /> Back to your Secret Santa</button>
     </main>
   );
 }
 
-function Admin({ onExit }) {
-  const [authenticated, setAuthenticated] = useState(false);
-  const [password, setPassword] = useState('');
-  const [participants, setParticipants] = useState([]);
-  const [locked, setLocked] = useState(false);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const fetchAdmin = useCallback(async () => {
-    const data = await api('/api/admin/participants');
-    setParticipants(data.participants);
-    setLocked(data.locked);
-  }, []);
-
-  const signIn = async (event) => {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password }) });
-      setAuthenticated(true);
-      await fetchAdmin();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    if (authenticated) fetchAdmin().catch((err) => setError(err.message));
-  }, [authenticated, fetchAdmin]);
-
-  const remove = async (person) => {
-    if (!window.confirm(`Remove ${person.name} from the guest list?`)) return;
-    try {
-      await api(`/api/admin/participants/${person.id}`, { method: 'DELETE' });
-      await fetchAdmin();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  const logout = async () => {
-    try { await api('/api/admin/logout', { method: 'POST' }); } catch { /* The session may already have expired. */ }
-    onExit();
-  };
-
-  if (!authenticated) return (
-    <main className="admin-shell">
-      <div className="admin-login-card">
-        <span className="round-icon"><LockKeyhole size={20} /></span>
-        <div className="panel-kicker">JUST FOR THE ORGANISER</div>
-        <h1>Welcome back,<br /><em>holiday helper.</em></h1>
-        <p>Sign in to manage your guest list and check the draw.</p>
-        <form onSubmit={signIn}>
-          <label htmlFor="adminPassword">Admin password</label>
-          <div className="input-wrap"><LockKeyhole size={17} /><input id="adminPassword" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></div>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="button button-green register-button" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={17} /></button>
-        </form>
-        <button className="back-link" onClick={onExit}><ArrowLeft size={15} /> Back to the party</button>
-      </div>
-    </main>
-  );
-
+function Admin({ participants, locked, onRemove, onExit }) {
   return (
     <main className="admin-page page-wrap">
-      <div className="admin-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> THE ORGANISER’S CORNER</div><h1>Your guest <em>list.</em></h1><p>All the details you need to keep the Christmas magic going.</p></div><button className="admin-logout" onClick={logout}><LogOut size={15} /> Sign out</button></div>
+      <div className="admin-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> THE ORGANISER’S CORNER</div><h1>Your guest <em>list.</em></h1><p>Guest details saved on this browser.</p></div><button className="admin-logout" onClick={onExit}><ArrowLeft size={15} /> Back to the party</button></div>
+      <div className="notice-card local-admin-notice"><AlertTriangle size={17} /> Local-only organiser view. Anyone using this browser can see all guest addresses and matches.</div>
       <div className="admin-stats">
         <div className="stat-card"><span className="stat-icon"><UserRound size={18} /></span><span><strong>{participants.length}</strong><small>Registered guests</small></span></div>
         <div className="stat-card"><span className="stat-icon"><Check size={18} /></span><span><strong>{participants.filter((person) => person.hasSpun).length}</strong><small>Spins completed</small></span></div>
         <div className="stat-card"><span className="stat-icon"><LockKeyhole size={18} /></span><span><strong>{locked ? 'Draw started' : 'Open'}</strong><small>Registration status</small></span></div>
       </div>
-      {error && <p className="form-error admin-error" role="alert">{error}</p>}
       <div className="admin-table-wrap">
-        <div className="table-heading"><div><h2>Guests &amp; matches</h2><p>Recipient details are only shown here to the organiser.</p></div><span className="secure-label"><ShieldCheck size={14} /> PRIVATE</span></div>
+        <div className="table-heading"><div><h2>Guests &amp; matches</h2><p>Every guest’s local registration and saved match.</p></div><span className="secure-label"><Info size={14} /> LOCAL ONLY</span></div>
         <div className="table-scroll">
           <table><thead><tr><th>GUEST</th><th>ADDRESS</th><th>SPIN STATUS</th><th>SECRET MATCH</th><th /></tr></thead>
             <tbody>{participants.length ? participants.map((person) => (
-              <tr key={person.id}><td><span className="guest-avatar">{person.name.slice(0, 1).toUpperCase()}</span><strong>{person.name}</strong></td><td className="address-cell">{person.address}</td><td><span className={`status-pill ${person.hasSpun ? 'complete' : ''}`}><i />{person.hasSpun ? 'Spun' : 'Waiting'}</span></td><td className="match-cell">{person.recipient ?? <span className="muted">Not drawn yet</span>}</td><td>{!locked && <button className="remove-button" onClick={() => remove(person)} aria-label={`Remove ${person.name}`} title="Remove guest"><X size={15} /></button>}</td></tr>
+              <tr key={person.id}><td><span className="guest-avatar">{person.name.slice(0, 1).toUpperCase()}</span><strong>{person.name}</strong></td><td className="address-cell">{person.address}</td><td><span className={`status-pill ${person.hasSpun ? 'complete' : ''}`}><i />{person.hasSpun ? 'Spun' : 'Waiting'}</span></td><td className="match-cell">{person.recipient ?? <span className="muted">Not drawn yet</span>}</td><td>{!locked && <button className="remove-button" onClick={() => onRemove(person)} aria-label={`Remove ${person.name}`} title="Remove guest"><X size={15} /></button>}</td></tr>
             )) : <tr><td className="empty-table" colSpan="5">No guests just yet. Their names will appear here when they join.</td></tr>}</tbody>
           </table>
         </div>
-        <div className="table-foot"><ShieldCheck size={14} /> Match assignments are stored privately and never shown to participants as a group.</div>
+        <div className="table-foot"><Info size={14} /> Guest data is saved in this browser only. Clearing its site data permanently deletes the draw.</div>
       </div>
       {locked && <div className="notice-card admin-lock"><LockKeyhole size={17} /> The guest list is locked because the draw has started. No more edits can be made.</div>}
     </main>
@@ -308,72 +255,123 @@ function Admin({ onExit }) {
 
 export default function App() {
   const [page, setPage] = useState('home');
-  const [data, setData] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [appState, setAppState] = useState(initialAppState);
   const [error, setError] = useState('');
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
+  const store = appState.store;
 
   useEffect(() => {
-    api('/api/me').then(setData).catch(() => setData(null));
+    const onStorage = (event) => {
+      if (event.key !== STORAGE_KEY && event.key !== null) return;
+      try {
+        setAppState({ store: loadStore(), storageError: '' });
+        setError('');
+      } catch (storageError) {
+        setError(storageError.message);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   useEffect(() => {
-    if (!spinning || !data?.roster.length) return undefined;
+    if (!spinning) return undefined;
     const timer = window.setTimeout(() => setSpinning(false), 4100);
     return () => window.clearTimeout(timer);
-  }, [spinning, data?.roster.length]);
+  }, [spinning]);
 
-  const register = async (form) => {
-    setBusy(true);
-    setError('');
+  const persist = (next) => {
+    if (appState.storageError) {
+      setError(appState.storageError);
+      return false;
+    }
     try {
-      await api('/api/register', { method: 'POST', body: JSON.stringify(form) });
-      const next = await api('/api/me');
-      setData(next);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
+      saveStore(next);
+      setAppState({ store: next, storageError: '' });
+      setError('');
+      return true;
+    } catch {
+      setError('Could not save your changes in this browser. Check available storage and try again.');
+      return false;
     }
   };
 
-  const spin = async () => {
-    setBusy(true);
+  const onRegister = (form) => {
+    try {
+      const next = registerParticipant(store, form);
+      if (persist(next)) setPage('home');
+    } catch (registrationError) {
+      setError(registrationError.message);
+    }
+  };
+
+  const onSignIn = (form) => {
+    try {
+      const next = signInParticipant(store, form);
+      if (persist(next)) setPage('home');
+    } catch (signInError) {
+      setError(signInError.message);
+    }
+  };
+
+  const onSignOut = () => {
+    if (persist(signOutParticipant(store))) setPage('home');
+  };
+
+  const current = store.participants.find((person) => person.id === store.activeParticipantId) ?? null;
+  const participant = current ? { id: current.id, name: current.name, hasSpun: current.hasSpun } : null;
+  const roster = store.participants.map(({ id, name }) => ({ id, name }));
+  const recipient = current?.recipientId
+    ? store.participants.find((person) => person.id === current.recipientId)?.name ?? null
+    : null;
+  const viewData = { participant, roster, recipient, locked: store.locked };
+
+  const onSpin = () => {
+    if (!current || spinning) return;
     setError('');
     try {
-      const result = await api('/api/spin', { method: 'POST', body: '{}' });
-      const index = data.roster.findIndex((person) => person.name === result.recipient);
-      const segment = 360 / data.roster.length;
-      const mid = -90 + (index + 0.5) * segment;
+      const result = spinParticipant(store, current.id);
+      if (!persist(result.state)) return;
+      const targetIndex = result.state.participants.findIndex((person) => person.name === result.recipient);
+      const segment = 360 / result.state.participants.length;
+      const mid = -90 + (targetIndex + 0.5) * segment;
       const target = ((-90 - mid) % 360 + 360) % 360;
-      setRotation((current) => current + 360 * 5 + target);
+      setRotation((value) => value + 360 * 5 + target);
       setSpinning(true);
-      setData((current) => ({ ...current, participant: { ...current.participant, hasSpun: true }, recipient: result.recipient, locked: true }));
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
+    } catch (spinError) {
+      setError(spinError.message);
     }
   };
 
-  const logoutParticipant = async () => {
-    await api('/api/participant/logout', { method: 'POST' }).catch(() => {});
-    setData(null);
+  const onRemove = (person) => {
+    if (!window.confirm(`Remove ${person.name} from the guest list?`)) return;
+    try {
+      persist(removeParticipant(store, person.id));
+    } catch (removeError) {
+      setError(removeError.message);
+    }
   };
 
-  const locked = data?.locked ?? false;
+  const adminParticipants = store.participants.map((person) => ({
+    ...person,
+    recipient: store.participants.find((candidate) => candidate.id === person.recipientId)?.name ?? null,
+  }));
+  const locked = store.locked;
+
   return (
     <div className="app-shell">
       <Snowfall />
       <div className="ambient ambient-left" aria-hidden="true" /><div className="ambient ambient-right" aria-hidden="true" />
       <Ornament className="ornament-left">✳</Ornament><Ornament className="ornament-right">✳</Ornament>
-      <Header page={page} setPage={setPage} participant={data?.participant} onSignOut={logoutParticipant} />
-      {page === 'admin' ? <Admin onExit={() => setPage('home')} /> :
-        page === 'gifts' && data?.participant?.hasSpun ? <GiftShop onBack={() => setPage('home')} /> :
-          data?.participant ? <Participant data={data} onSpin={spin} busy={busy} error={error} rotation={rotation} spinning={spinning} onSeeGifts={() => setPage('gifts')} /> :
-            <Register onRegister={register} busy={busy} error={error} locked={locked} />}
-      <footer className="site-footer"><span>evergreen<span className="brand-period">.</span></span><span>Made for giving, made with love <Heart size={12} fill="currentColor" /></span><button onClick={() => setPage('admin')}><LockKeyhole size={12} /> ORGANISER</button></footer>
+      <Header page={page} setPage={setPage} participant={participant} onSignOut={onSignOut} />
+      {appState.storageError && <div className="storage-warning" role="alert"><AlertTriangle size={16} /> {appState.storageError}</div>}
+      {error && <div className="storage-warning" role="alert"><AlertTriangle size={16} /> {error}</div>}
+      {page === 'admin' ? <Admin participants={adminParticipants} locked={locked} onRemove={onRemove} onExit={() => setPage('home')} /> :
+        page === 'gifts' && participant?.hasSpun ? <GiftShop onBack={() => setPage('home')} /> :
+          participant ? <Participant data={viewData} onSpin={onSpin} error={error} rotation={rotation} spinning={spinning} onSeeGifts={() => setPage('gifts')} /> :
+            <Register onRegister={onRegister} onSignIn={onSignIn} error={error} locked={locked} />}
+      <footer className="site-footer"><span>evergreen<span className="brand-period">.</span></span><span>Made for giving, made with love <Heart size={12} fill="currentColor" /></span><button onClick={() => setPage('admin')}><UserRound size={12} /> ORGANISER</button></footer>
     </div>
   );
 }

@@ -76,6 +76,8 @@ label { display: block; margin: 15px 0 7px; color: #45554a; font-size: 11px; fon
 .register-button { width: 100%; margin-top: 18px; }
 .form-footnote { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 11px 0 0; color: #959b91; font-size: 9px; }
 .form-error { margin: 10px 0 0; color: #ad303a; font-size: 11px; line-height: 1.5; }
+.mode-switch { display: block; width: 100%; margin-top: 12px; padding: 5px; color: #617567; background: transparent; border: 0; font-size: 10px; text-decoration: underline; text-underline-offset: 3px; }
+.mode-switch:hover { color: var(--green-dark); }
 .panel-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; padding-top: 16px; border-top: 1px solid #f0ede6; color: #9ba096; font-size: 8px; font-weight: 700; letter-spacing: 1.4px; }
 .footer-stars { color: #c4a061; font-size: 9px; letter-spacing: 1px; }
 .notice-card { display: flex; gap: 10px; align-items: flex-start; padding: 13px; color: #76664a; background: #fbf5e9; border: 1px solid #eee2c9; border-radius: 6px; font-size: 11px; line-height: 1.55; }
@@ -138,6 +140,8 @@ label { display: block; margin: 15px 0 7px; color: #45554a; font-size: 11px; fon
 .button-spinner { width: 13px; height: 13px; border: 2px solid #ffffff77; border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .private-note { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 15px; color: #91988e; font-size: 9px; }
+.local-note { display: flex; align-items: flex-start; justify-content: center; gap: 6px; width: 100%; margin-top: 15px; color: #98764e; font-size: 9px; line-height: 1.5; text-align: center; }
+.local-note svg { flex: 0 0 auto; }
 .draw-footnote { display: flex; align-items: center; gap: 7px; justify-content: center; margin-top: 31px; color: #a0a296; font-size: 8px; font-weight: 700; letter-spacing: 1px; }
 .draw-footnote span { color: #c3a05f; }
 .result-card { display: flex; flex-direction: column; align-items: center; text-align: center; animation: appear .5s ease both; }
@@ -151,6 +155,8 @@ label { display: block; margin: 15px 0 7px; color: #45554a; font-size: 11px; fon
 .result-card p strong { color: #4a5d4e; }
 .draw-privacy { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 20px 0 0; color: #899187; font-size: 10px; }
 .draw-privacy svg { color: #70917a; }
+.storage-warning { position: relative; z-index: 4; display: flex; align-items: flex-start; gap: 8px; width: min(720px, calc(100% - 36px)); margin: 12px auto 0; padding: 11px 13px; color: #806541; background: #fbf3e5; border: 1px solid #ead8b8; border-radius: 6px; font-size: 11px; line-height: 1.5; }
+.storage-warning svg { flex: 0 0 auto; }
 
 .gifts-page { max-width: 1030px; }
 .gift-budget { display: flex; align-items: center; gap: 13px; max-width: 550px; margin: 0 auto 25px; padding: 13px 17px; background: #fffefa; border: 1px solid #eee9dd; border-radius: 8px; }
@@ -228,6 +234,7 @@ td:first-child strong { font-weight: 600; }
 .table-foot svg { color: #78937d; }
 .admin-error { margin-bottom: 13px; }
 .admin-lock { margin-top: 15px; }
+.local-admin-notice { margin-bottom: 16px; }
 
 @media (max-width: 920px) {
   .hero { gap: 42px; padding-right: 25px; padding-left: 25px; }
