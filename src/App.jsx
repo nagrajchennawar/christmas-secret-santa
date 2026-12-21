@@ -8,6 +8,9 @@ import {
   createEmptyStore, loadStore, registerParticipant, removeParticipant,
   saveStore, signInParticipant, signOutParticipant, spinParticipant, STORAGE_KEY,
 } from './storage.js';
+import {
+  createAdminPasscode, readAdminPasscode, verifyAdminPasscode,
+} from './adminPasscode.js';
 
 function initialAppState() {
   try {
@@ -228,10 +231,70 @@ function GiftShop({ onBack }) {
 }
 
 function Admin({ participants, locked, onRemove, onExit }) {
+  const [passcode, setPasscode] = useState('');
+  const [confirmPasscode, setConfirmPasscode] = useState('');
+  const [unlocked, setUnlocked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [passcodeState, setPasscodeState] = useState(() => {
+    try {
+      return { record: readAdminPasscode(), storageError: '' };
+    } catch (storageError) {
+      return { record: null, storageError: storageError.message };
+    }
+  });
+
+  const setupRequired = !passcodeState.record;
+  const unlock = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      if (passcodeState.storageError) throw new Error(passcodeState.storageError);
+      if (setupRequired) {
+        if (passcode !== confirmPasscode) throw new Error('The passcodes do not match.');
+        const record = await createAdminPasscode(passcode);
+        setPasscodeState({ record, storageError: '' });
+      } else if (!await verifyAdminPasscode(passcode)) {
+        throw new Error('That organiser passcode is not correct.');
+      }
+      setPasscode('');
+      setConfirmPasscode('');
+      setUnlocked(true);
+    } catch (unlockError) {
+      setError(unlockError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!unlocked) return (
+    <main className="admin-shell">
+      <div className="admin-login-card">
+        <span className="round-icon"><LockKeyhole size={20} /></span>
+        <div className="panel-kicker">ORGANISER ACCESS</div>
+        <h1>{setupRequired ? <>Set your<br /><em>organiser passcode.</em></> : <>Welcome back,<br /><em>holiday helper.</em></>}</h1>
+        <p>{setupRequired ? 'Create a passcode to add a casual lock to the organiser section on this browser.' : 'Enter your organiser passcode to view guest details and matches.'}</p>
+        <div className="notice-card local-admin-notice"><AlertTriangle size={16} /> This frontend-only passcode is a casual barrier, not security. Browser users can bypass it or inspect saved data.</div>
+        <form onSubmit={unlock}>
+          <label htmlFor="adminPasscode">{setupRequired ? 'New passcode (at least 8 characters)' : 'Organiser passcode'}</label>
+          <div className="input-wrap"><LockKeyhole size={17} /><input id="adminPasscode" type="password" autoComplete={setupRequired ? 'new-password' : 'current-password'} required minLength={8} maxLength={128} value={passcode} onChange={(event) => setPasscode(event.target.value)} /></div>
+          {setupRequired && <>
+            <label htmlFor="confirmAdminPasscode">Confirm passcode</label>
+            <div className="input-wrap"><LockKeyhole size={17} /><input id="confirmAdminPasscode" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={confirmPasscode} onChange={(event) => setConfirmPasscode(event.target.value)} /></div>
+          </>}
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button className="button button-green register-button" disabled={busy || Boolean(passcodeState.storageError)}>{busy ? 'Checking…' : setupRequired ? 'Set passcode and continue' : 'Unlock organiser'} <ArrowRight size={17} /></button>
+        </form>
+        <button className="back-link" onClick={onExit}><ArrowLeft size={15} /> Back to the party</button>
+      </div>
+    </main>
+  );
+
   return (
     <main className="admin-page page-wrap">
       <div className="admin-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> THE ORGANISER’S CORNER</div><h1>Your guest <em>list.</em></h1><p>Guest details saved on this browser.</p></div><button className="admin-logout" onClick={onExit}><ArrowLeft size={15} /> Back to the party</button></div>
-      <div className="notice-card local-admin-notice"><AlertTriangle size={17} /> Local-only organiser view. Anyone using this browser can see all guest addresses and matches.</div>
+      <div className="notice-card local-admin-notice"><AlertTriangle size={17} /> Local-only organiser view. The passcode is a casual lock; it does not protect data from someone using this browser.</div>
       <div className="admin-stats">
         <div className="stat-card"><span className="stat-icon"><UserRound size={18} /></span><span><strong>{participants.length}</strong><small>Registered guests</small></span></div>
         <div className="stat-card"><span className="stat-icon"><Check size={18} /></span><span><strong>{participants.filter((person) => person.hasSpun).length}</strong><small>Spins completed</small></span></div>
