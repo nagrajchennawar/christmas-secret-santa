@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { DatabaseSync } from 'node:sqlite';
+import { randomDerangement } from './draw.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -58,15 +59,6 @@ function createSchema(db) {
     CREATE UNIQUE INDEX IF NOT EXISTS unique_registration
       ON participants (normalized_name, normalized_address);
   `);
-}
-
-function randomDerangement(participants) {
-  const shuffled = [...participants];
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swapIndex = crypto.randomInt(index);
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-  }
-  return shuffled;
 }
 
 export function createApp({ db, adminPassword } = {}) {

@@ -14,21 +14,20 @@ A responsive Christmas Secret Santa app with a React/Vite interface and a persis
 
    Add `SANTA_ADMIN_PASSWORD=your-private-password` to `.env`. Open the Vite URL printed in the terminal (usually `http://localhost:5173`). If you leave the password unset, the server prints a temporary admin password that changes when it restarts.
 
-## Deploy to Vercel + Render
+## Deploy on Vercel
 
-The frontend is hosted on Vercel, and the Express API with persistent SQLite storage is hosted on Render.
+The frontend is built by Vercel with Vite. The API in `api/[...path].js` runs as a Vercel Node.js Function; production registrations and matches are stored in Neon PostgreSQL.
 
-1. In Render, create a **Blueprint** from this GitHub repository and apply `render.yaml`. The API uses a paid Starter service because persistent disks are not available on free web services.
-2. Set `SANTA_ADMIN_PASSWORD` in the Render service environment to a new private password of at least 12 characters. Rotate any password that has been shared in a chat or request.
-3. Deploy the service and wait until `https://christmas-secret-santa-api.onrender.com/api/health` returns `{"ok":true}`. If Render assigns a different service URL, update the API destination in `vercel.json` to that URL and push the change.
-4. In Vercel, import the same GitHub repository and deploy from the repository root with the Vite framework preset. The rewrite in `vercel.json` forwards `/api/*` requests to the Render backend.
-5. After changing the rewrite target, redeploy the Vercel project and check its `/api/health` URL.
+1. In the Vercel project, connect a Neon Postgres database from **Storage** or **Integrations**. Make sure a pooled `DATABASE_URL` is available to the Production deployment.
+2. In **Project Settings → Environment Variables**, set `SANTA_ADMIN_PASSWORD` to a new private password of at least 12 characters. Rotate any password that has been shared in a chat or request.
+3. Redeploy after connecting the database and setting the password. The API creates its tables automatically the first time it connects.
+4. Check `https://<your-vercel-domain>/api/health`; a working deployment returns `{"ok":true}`. If database setup is missing, it returns an error instead of silently accepting data.
 
-Render mounts the persistent disk at `/var/data`; the database file is stored there as `santa.sqlite` and survives service restarts and deploys. Back up the disk before deleting the service or disk.
+Vercel Functions do not provide durable local disk storage, so production uses PostgreSQL rather than SQLite. The local Express development server continues to use `data/santa.sqlite`; local participants are not automatically copied to Neon.
 
 For a local production run, build with `npm run build`, set `NODE_ENV=production` and `SANTA_ADMIN_PASSWORD`, then run `npm start`. The API listens on port 3001 by default; set `PORT` to change it.
 
-Locally, the SQLite database is created at `data/santa.sqlite`. In production, `DATA_DIR` points to the mounted persistent disk. Keep the database private and back it up to preserve registrations and results.
+Locally, the SQLite database is created at `data/santa.sqlite`. Keep database credentials private and back up the production database to preserve registrations and results.
 
 ## Draw and privacy
 
