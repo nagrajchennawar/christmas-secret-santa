@@ -71,8 +71,9 @@ function randomDerangement(participants) {
 
 export function createApp({ db, adminPassword } = {}) {
   if (!db) {
-    fs.mkdirSync(path.join(root, 'data'), { recursive: true });
-    db = new DatabaseSync(path.join(root, 'data', 'santa.sqlite'));
+    const dataDirectory = process.env.DATA_DIR ?? path.join(root, 'data');
+    fs.mkdirSync(dataDirectory, { recursive: true });
+    db = new DatabaseSync(path.join(dataDirectory, 'santa.sqlite'));
   }
   createSchema(db);
   const password = adminPassword ?? process.env.SANTA_ADMIN_PASSWORD;
@@ -91,6 +92,8 @@ export function createApp({ db, adminPassword } = {}) {
 
   app.disable('x-powered-by');
   app.use(express.json({ limit: '10kb' }));
+
+  app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
   const getParticipant = (req) => {
     const token = cookieValue(req, 'santa_session');

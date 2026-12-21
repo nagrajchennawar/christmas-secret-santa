@@ -22,6 +22,10 @@ test('registrations are unique and the draw creates a private, one-to-one derang
     return { response, body, cookie: response.headers.get('set-cookie')?.split(';')[0] };
   }
 
+  const health = await request('/api/health');
+  assert.equal(health.response.status, 200);
+  assert.equal(health.body.ok, true);
+
   for (const [fullName, address] of [
     ['Alex North', '12 Pine Road, Northville, CA 90001'],
     ['Blair Green', '5 Maple Avenue, Southtown, CA 90002'],
